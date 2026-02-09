@@ -12,6 +12,9 @@ class Servidor {
   final String celular;
   final String fechaRegistro;
   final String estado;
+  final String? loteEnvio;
+  final String? asisteIacymPc;
+  final String? iglesiaAsiste;
 
   Servidor({
     this.id,
@@ -27,6 +30,9 @@ class Servidor {
     required this.celular,
     required this.fechaRegistro,
     this.estado = 'PENDIENTE_ENVIO',
+    this.loteEnvio,
+    this.asisteIacymPc,
+    this.iglesiaAsiste,
   });
 
   Map<String, dynamic> toMap() {
@@ -44,6 +50,9 @@ class Servidor {
       'celular': celular,
       'fecha_registro': fechaRegistro,
       'estado': estado,
+      'lote_envio': loteEnvio,
+      'asiste_iacym_pc': asisteIacymPc,
+      'iglesia_asiste': iglesiaAsiste,
     };
   }
 
@@ -62,6 +71,9 @@ class Servidor {
       celular: map['celular'],
       fechaRegistro: map['fecha_registro'],
       estado: map['estado'] ?? 'PENDIENTE_ENVIO',
+      loteEnvio: map['lote_envio'],
+      asisteIacymPc: map['asiste_iacym_pc'],
+      iglesiaAsiste: map['iglesia_asiste'],
     );
   }
 
@@ -79,6 +91,9 @@ class Servidor {
     String? celular,
     String? fechaRegistro,
     String? estado,
+    String? loteEnvio,
+    String? asisteIacymPc,
+    String? iglesiaAsiste,
   }) {
     return Servidor(
       id: id ?? this.id,
@@ -94,6 +109,9 @@ class Servidor {
       celular: celular ?? this.celular,
       fechaRegistro: fechaRegistro ?? this.fechaRegistro,
       estado: estado ?? this.estado,
+      loteEnvio: loteEnvio ?? this.loteEnvio,
+      asisteIacymPc: asisteIacymPc ?? this.asisteIacymPc,
+      iglesiaAsiste: iglesiaAsiste ?? this.iglesiaAsiste,
     );
   }
 }

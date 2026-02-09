@@ -6,6 +6,9 @@ import 'package:app_ejec/services/email_service.dart';
 import 'package:app_ejec/screens/registration_form_screen.dart';
 import 'package:app_ejec/screens/vivientes_list_screen.dart';
 import 'package:app_ejec/screens/servidores_list_screen.dart';
+import 'package:app_ejec/services/sync_service.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'dart:async';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,11 +25,44 @@ class _HomeScreenState extends State<HomeScreen> {
   int _totalCount = 0;
   int _servidoresCount = 0;
   bool _isLoading = false;
+  bool _isOnline = true;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   @override
   void initState() {
     super.initState();
     _loadCounts();
+    _checkConnectivity();
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
+      results,
+    ) {
+      if (mounted) {
+        setState(() {
+          _isOnline = results.any(
+            (result) => result != ConnectivityResult.none,
+          );
+        });
+        if (_isOnline) {
+          _loadCounts();
+          SyncService().syncPendingData();
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _connectivitySubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkConnectivity() async {
+    final results = await Connectivity().checkConnectivity();
+    if (mounted) {
+      setState(() {
+        _isOnline = results.any((result) => result != ConnectivityResult.none);
+      });
+    }
   }
 
   Future<void> _loadCounts() async {
@@ -150,6 +186,35 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('EJEC'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          ValueListenableBuilder<bool>(
+            valueListenable: SyncService().isSyncingNotifier,
+            builder: (context, isSyncing, child) {
+              if (isSyncing) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                );
+              }
+              return IconButton(
+                icon: Icon(
+                  _isOnline ? Icons.cloud_done : Icons.cloud_off,
+                  color: _isOnline ? Colors.green : Colors.red,
+                ),
+                onPressed: _isOnline
+                    ? () => SyncService().syncPendingData()
+                    : null,
+                tooltip: _isOnline
+                    ? 'Sincronizar ahora'
+                    : 'Sin conexión a internet',
+              );
+            },
+          ),
+        ],
       ),
       body: Center(
         child: Padding(

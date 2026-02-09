@@ -169,6 +169,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     return _asisteIacym == 'Sí';
   }
 
+  bool get _shouldDisableEclesiasticalDates {
+    return _estadoEspiritual == 'Inconverso';
+  }
+
   Future<void> _saveViviente() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -259,8 +263,20 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           ? ''
           : _viveOtrosController.text.trim();
       final finalIglesiaAsiste = _shouldDisableIglesiaAsiste
-          ? ''
+          ? 'IACYM PC'
           : _iglesiaAsisteController.text.trim();
+
+      // Conditional Logic for dates
+      final finalFechaConversion = _shouldDisableEclesiasticalDates
+          ? null
+          : (_fechaConversion != null
+                ? DateFormat('dd-MM-yyyy').format(_fechaConversion!)
+                : null);
+      final finalFechaBautismo = _shouldDisableEclesiasticalDates
+          ? null
+          : (_fechaBautismo != null
+                ? DateFormat('dd-MM-yyyy').format(_fechaBautismo!)
+                : null);
 
       final viviente = Viviente(
         id: id,
@@ -284,12 +300,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         telefonoFijo: _telefonoFijoController.text.trim(),
         celular: _celularController.text.trim(),
         email: _emailController.text.trim(),
-        fechaConversion: _fechaConversion != null
-            ? DateFormat('dd-MM-yyyy').format(_fechaConversion!)
-            : null,
-        fechaBautismo: _fechaBautismo != null
-            ? DateFormat('dd-MM-yyyy').format(_fechaBautismo!)
-            : null,
+        fechaConversion: finalFechaConversion,
+        fechaBautismo: finalFechaBautismo,
         estadoEspiritual: _estadoEspiritual,
         asisteIacymPc: _asisteIacym,
         iglesiaAsiste: finalIglesiaAsiste,
@@ -368,16 +380,16 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                       children: [
                         Expanded(
                           child: CustomTextField(
-                            label: 'Apellidos',
-                            controller: _apellidosController,
+                            label: 'Nombres',
+                            controller: _nombresController,
                             required: true,
                           ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: CustomTextField(
-                            label: 'Nombres',
-                            controller: _nombresController,
+                            label: 'Apellidos',
+                            controller: _apellidosController,
                             required: true,
                           ),
                         ),
@@ -603,8 +615,13 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                               Radio<String>(
                                 value: 'Inconverso',
                                 groupValue: _estadoEspiritual,
-                                onChanged: (val) =>
-                                    setState(() => _estadoEspiritual = val),
+                                onChanged: (val) => setState(() {
+                                  _estadoEspiritual = val;
+                                  if (_shouldDisableEclesiasticalDates) {
+                                    _fechaConversion = null;
+                                    _fechaBautismo = null;
+                                  }
+                                }),
                               ),
                               const Text('Inconv.'),
                             ],
@@ -613,26 +630,32 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: CustomDatePicker(
-                            label: 'Fecha Conversión',
-                            selectedDate: _fechaConversion,
-                            onDateSelected: (date) =>
-                                setState(() => _fechaConversion = date),
-                          ),
+                    IgnorePointer(
+                      ignoring: _shouldDisableEclesiasticalDates,
+                      child: Opacity(
+                        opacity: _shouldDisableEclesiasticalDates ? 0.5 : 1.0,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: CustomDatePicker(
+                                label: 'Fecha Conversión',
+                                selectedDate: _fechaConversion,
+                                onDateSelected: (date) =>
+                                    setState(() => _fechaConversion = date),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: CustomDatePicker(
+                                label: 'Fecha Bautismo',
+                                selectedDate: _fechaBautismo,
+                                onDateSelected: (date) =>
+                                    setState(() => _fechaBautismo = date),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: CustomDatePicker(
-                            label: 'Fecha Bautismo',
-                            selectedDate: _fechaBautismo,
-                            onDateSelected: (date) =>
-                                setState(() => _fechaBautismo = date),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -650,6 +673,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                           onChanged: (val) => setState(() {
                             _asisteIacym = val;
                             if (_shouldDisableIglesiaAsiste) {
+                              _iglesiaAsisteController.text = 'IACYM PC';
+                            } else {
                               _iglesiaAsisteController.clear();
                             }
                           }),

@@ -29,8 +29,10 @@ class _ServidorRegistrationFormScreenState
   late final TextEditingController _emailController;
   late final TextEditingController _celularController;
   late final TextEditingController _ejecYearController;
+  late final TextEditingController _iglesiaAsisteController;
 
   DateTime? _fechaNacimiento;
+  String? _asisteIacym;
   int _edad = 0;
 
   @override
@@ -45,9 +47,11 @@ class _ServidorRegistrationFormScreenState
     _emailController = TextEditingController(text: s?.email);
     _celularController = TextEditingController(text: s?.celular);
     _ejecYearController = TextEditingController(text: s?.fechaEjecVivio);
+    _iglesiaAsisteController = TextEditingController(text: s?.iglesiaAsiste);
 
     if (s != null) {
       _edad = s.edad;
+      _asisteIacym = s.asisteIacymPc;
       try {
         if (s.fechaNacimiento.isNotEmpty) {
           _fechaNacimiento = DateFormat('dd-MM-yyyy').parse(s.fechaNacimiento);
@@ -68,6 +72,7 @@ class _ServidorRegistrationFormScreenState
     _emailController.dispose();
     _celularController.dispose();
     _ejecYearController.dispose();
+    _iglesiaAsisteController.dispose();
     super.dispose();
   }
 
@@ -81,6 +86,10 @@ class _ServidorRegistrationFormScreenState
     setState(() {
       _edad = age;
     });
+  }
+
+  bool get _shouldDisableIglesiaAsiste {
+    return _asisteIacym == 'Sí';
   }
 
   Future<void> _saveServidor() async {
@@ -130,6 +139,10 @@ class _ServidorRegistrationFormScreenState
             widget.servidor?.fechaRegistro ??
             DateFormat('dd-MM-yyyy HH:mm:ss').format(DateTime.now()),
         estado: widget.servidor?.estado ?? 'PENDIENTE_ENVIO',
+        asisteIacymPc: _asisteIacym,
+        iglesiaAsiste: _shouldDisableIglesiaAsiste
+            ? 'IACYM PC'
+            : _iglesiaAsisteController.text.trim(),
       );
 
       if (widget.servidor != null) {
@@ -198,16 +211,16 @@ class _ServidorRegistrationFormScreenState
                       children: [
                         Expanded(
                           child: CustomTextField(
-                            label: 'Apellidos',
-                            controller: _apellidosController,
+                            label: 'Nombres',
+                            controller: _nombresController,
                             required: true,
                           ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: CustomTextField(
-                            label: 'Nombres',
-                            controller: _nombresController,
+                            label: 'Apellidos',
+                            controller: _apellidosController,
                             required: true,
                           ),
                         ),
@@ -274,6 +287,49 @@ class _ServidorRegistrationFormScreenState
                       controller: _celularController,
                       required: true,
                       keyboardType: TextInputType.phone,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildSectionTitle('Datos Eclesiásticos'),
+                    Row(
+                      children: [
+                        const Text(
+                          'Asiste a la IACYM de P.C.:',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Radio<String>(
+                          value: 'Sí',
+                          groupValue: _asisteIacym,
+                          onChanged: (val) => setState(() {
+                            _asisteIacym = val;
+                            if (_shouldDisableIglesiaAsiste) {
+                              _iglesiaAsisteController.text = 'IACYM PC';
+                            } else {
+                              _iglesiaAsisteController.clear();
+                            }
+                          }),
+                        ),
+                        const Text('SI'),
+                        Radio<String>(
+                          value: 'No',
+                          groupValue: _asisteIacym,
+                          onChanged: (val) =>
+                              setState(() => _asisteIacym = val),
+                        ),
+                        const Text('NO'),
+                      ],
+                    ),
+                    IgnorePointer(
+                      ignoring: _shouldDisableIglesiaAsiste,
+                      child: Opacity(
+                        opacity: _shouldDisableIglesiaAsiste ? 0.5 : 1.0,
+                        child: CustomTextField(
+                          label: 'Igl. que asiste',
+                          controller: _iglesiaAsisteController,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 32),
                     ElevatedButton(

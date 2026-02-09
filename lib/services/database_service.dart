@@ -4,7 +4,7 @@ import '../models/viviente.dart';
 
 class DatabaseService {
   static const String _databaseName = 'ejec.db';
-  static const int _databaseVersion = 8;
+  static const int _databaseVersion = 10;
   static const String _tableName = 'vivientes';
   static const String _tableServidores = 'servidores';
 
@@ -97,7 +97,11 @@ class DatabaseService {
         email TEXT NOT NULL,
         celular TEXT NOT NULL,
         fecha_registro TEXT NOT NULL,
-        estado TEXT NOT NULL DEFAULT 'PENDIENTE_ENVIO'
+        estado TEXT NOT NULL DEFAULT 'PENDIENTE_ENVIO',
+        lote_envio TEXT,
+        asiste_iacym_pc TEXT,
+        iglesia_asiste TEXT,
+        UNIQUE(dni)
       )
     ''');
 
@@ -214,6 +218,21 @@ class DatabaseService {
       // 4. Drop old table
       await db.execute('DROP TABLE ${_tableServidores}_old');
     }
+    if (oldVersion < 9) {
+      // Add asiste_iacym_pc and iglesia_asiste to servidores
+      await db.execute(
+        'ALTER TABLE $_tableServidores ADD COLUMN asiste_iacym_pc TEXT',
+      );
+      await db.execute(
+        'ALTER TABLE $_tableServidores ADD COLUMN iglesia_asiste TEXT',
+      );
+    }
+    if (oldVersion < 10) {
+      // Add lote_envio to servidores
+      await db.execute(
+        'ALTER TABLE $_tableServidores ADD COLUMN lote_envio TEXT',
+      );
+    }
   }
 
   Future<int> insertViviente(Viviente viviente) async {
@@ -246,7 +265,7 @@ class DatabaseService {
 
   Future<List<Viviente>> getAllVivientes() async {
     final db = await database;
-    final maps = await db.query(_tableName, orderBy: 'fecha_registro DESC');
+    final maps = await db.query(_tableName, orderBy: 'id DESC');
     return maps.map((map) => Viviente.fromMap(map)).toList();
   }
 
@@ -256,7 +275,7 @@ class DatabaseService {
       _tableName,
       where: 'estado = ?',
       whereArgs: [estado],
-      orderBy: 'fecha_registro DESC',
+      orderBy: 'id DESC',
     );
     return maps.map((map) => Viviente.fromMap(map)).toList();
   }
@@ -345,7 +364,7 @@ class DatabaseService {
 
   Future<List<Map<String, dynamic>>> getAllServidores() async {
     final db = await database;
-    return await db.query(_tableServidores, orderBy: 'fecha_registro DESC');
+    return await db.query(_tableServidores, orderBy: 'id DESC');
   }
 
   Future<List<Map<String, dynamic>>> getPendingServidores() async {

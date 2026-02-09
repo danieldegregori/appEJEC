@@ -4,6 +4,9 @@ import 'package:app_ejec/services/database_service.dart';
 import 'package:app_ejec/services/csv_service.dart';
 import 'package:app_ejec/services/email_service.dart';
 import 'package:app_ejec/screens/servidor_registration_screen.dart';
+import 'package:app_ejec/services/sync_service.dart';
+import 'package:app_ejec/services/api_service.dart';
+import 'package:app_ejec/services/device_service.dart';
 
 class ServidoresListScreen extends StatefulWidget {
   const ServidoresListScreen({super.key});
@@ -109,6 +112,52 @@ class _ServidoresListScreenState extends State<ServidoresListScreen> {
     }
   }
 
+  Future<void> _sendServidorOnline(Servidor s) async {
+    setState(() => _isLoading = true);
+    try {
+      final dispositivoId = await DeviceService.instance.getDeviceId();
+      final loteId = 'SYNC_S_INDIV_${DateTime.now().millisecondsSinceEpoch}';
+
+      final success = await ApiService().sendServidores(
+        dispositivoId: dispositivoId,
+        loteEnvio: loteId,
+        data: [s.toMap()],
+      );
+
+      if (success && s.id != null) {
+        await _dbService.markServidoresAsSent([s.id!], loteId);
+        _loadServidores();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Sincronizado online exitosamente'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Error al sincronizar online. Verifique su conexión.',
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   Future<void> _exportServidores() async {
     if (_servidores.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -165,6 +214,28 @@ class _ServidoresListScreenState extends State<ServidoresListScreen> {
         title: const Text('Lista de Servidores'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
+          ValueListenableBuilder<bool>(
+            valueListenable: SyncService().isSyncingNotifier,
+            builder: (context, isSyncing, child) {
+              if (isSyncing) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                );
+              }
+              return IconButton(
+                icon: const Icon(Icons.sync),
+                onPressed: () => SyncService().syncPendingData().then(
+                  (_) => _loadServidores(),
+                ),
+                tooltip: 'Sincronizar ahora',
+              );
+            },
+          ),
           if (_isExporting)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
@@ -202,7 +273,7 @@ class _ServidoresListScreenState extends State<ServidoresListScreen> {
                 : filteredServidores.isEmpty
                 ? const Center(child: Text('No hay servidores registrados'))
                 : ListView.builder(
-                    itemCount: filteredServidores.itemCount,
+                    itemCount: filteredServidores.length,
                     itemBuilder: (context, index) {
                       final s = filteredServidores[index];
                       return Card(
@@ -228,8 +299,10 @@ class _ServidoresListScreenState extends State<ServidoresListScreen> {
                                   ),
                                 );
                                 if (result == true) _loadServidores();
-                              } else if (value == 'send') {
+                              } else if (value == 'send_offline') {
                                 _sendServidor(s);
+                              } else if (value == 'send_online') {
+                                _sendServidorOnline(s);
                               } else if (value == 'delete') {
                                 _deleteServidor(s.id!);
                               }
@@ -246,12 +319,25 @@ class _ServidoresListScreenState extends State<ServidoresListScreen> {
                                 ),
                               ),
                               const PopupMenuItem(
-                                value: 'send',
+                                value: 'send_online',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.cloud_upload,
+                                      color: Colors.deepPurple,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Text('Enviar Online'),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'send_offline',
                                 child: Row(
                                   children: [
                                     Icon(Icons.send, color: Colors.green),
                                     SizedBox(width: 8),
-                                    Text('Enviar'),
+                                    Text('Enviar (Archivo/Offline)'),
                                   ],
                                 ),
                               ),
@@ -291,8 +377,4 @@ class _ServidoresListScreenState extends State<ServidoresListScreen> {
       ),
     );
   }
-}
-
-extension on List {
-  int get itemCount => length;
 }

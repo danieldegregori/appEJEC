@@ -5,6 +5,9 @@ import 'package:app_ejec/services/csv_service.dart';
 import 'package:app_ejec/services/email_service.dart';
 import 'package:app_ejec/screens/registration_form_screen.dart';
 import 'package:app_ejec/screens/viviente_detail_screen.dart';
+import 'package:app_ejec/services/sync_service.dart';
+import 'package:app_ejec/services/api_service.dart';
+import 'package:app_ejec/services/device_service.dart';
 
 class VivientesListScreen extends StatefulWidget {
   const VivientesListScreen({super.key});
@@ -119,6 +122,52 @@ class _VivientesListScreenState extends State<VivientesListScreen> {
     }
   }
 
+  Future<void> _sendVivienteOnline(Viviente viviente) async {
+    setState(() => _isLoading = true);
+    try {
+      final dispositivoId = await DeviceService.instance.getDeviceId();
+      final loteId = 'SYNC_V_INDIV_${DateTime.now().millisecondsSinceEpoch}';
+
+      final success = await ApiService().sendVivientes(
+        dispositivoId: dispositivoId,
+        loteEnvio: loteId,
+        data: [viviente.toMap()],
+      );
+
+      if (success && viviente.id != null) {
+        await _dbService.markAsSent([viviente.id!], loteId);
+        _loadVivientes();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Sincronizado online exitosamente'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Error al sincronizar online. Verifique su conexión.',
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   Future<void> _resendViviente(Viviente viviente) async {
     setState(() => _isLoading = true);
     try {
@@ -171,6 +220,28 @@ class _VivientesListScreenState extends State<VivientesListScreen> {
         title: const Text('Lista de Vivientes'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
+          ValueListenableBuilder<bool>(
+            valueListenable: SyncService().isSyncingNotifier,
+            builder: (context, isSyncing, child) {
+              if (isSyncing) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                );
+              }
+              return IconButton(
+                icon: const Icon(Icons.sync),
+                onPressed: () => SyncService().syncPendingData().then(
+                  (_) => _loadVivientes(),
+                ),
+                tooltip: 'Sincronizar ahora',
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadVivientes,
@@ -267,6 +338,8 @@ class _VivientesListScreenState extends State<VivientesListScreen> {
                                 _deleteViviente(viviente);
                               } else if (value == 'resend') {
                                 _resendViviente(viviente);
+                              } else if (value == 'send_online') {
+                                _sendVivienteOnline(viviente);
                               }
                             },
                             itemBuilder: (context) => [
@@ -281,12 +354,25 @@ class _VivientesListScreenState extends State<VivientesListScreen> {
                                 ),
                               ),
                               const PopupMenuItem(
+                                value: 'send_online',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.cloud_upload,
+                                      color: Colors.deepPurple,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Text('Enviar Online'),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
                                 value: 'resend',
                                 child: Row(
                                   children: [
                                     Icon(Icons.send, color: Colors.green),
                                     SizedBox(width: 8),
-                                    Text('Reenviar Archivo'),
+                                    Text('Enviar (Archivo/Offline)'),
                                   ],
                                 ),
                               ),
